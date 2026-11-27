@@ -1,0 +1,51 @@
+# PayLedger PostgreSQL Edition - manual API walkthrough.
+# Start Uvicorn and apply Alembic migrations before running these commands.
+# Use synthetic data only. This API stores transaction records persistently.
+
+# [Windows PowerShell]
+$BASE_URL="http://127.0.0.1:8000"
+
+# 1) Health and Swagger
+curl.exe -i "$BASE_URL/health"
+# Swagger: http://127.0.0.1:8000/docs
+
+# 2) Create a payment (HTTP 201)
+curl.exe -i -X POST "$BASE_URL/api/v1/payments" -H 'Content-Type: application/json' --data-binary "@samples/create-payment.json"
+# Copy the returned id into PAYMENT_ID.
+$PAYMENT_ID="REPLACE_WITH_RETURNED_ID"
+
+# 3) Authenticate (HTTP 200, REQUESTED -> AUTHENTICATED)
+curl.exe -i -X POST "$BASE_URL/api/v1/payments/$PAYMENT_ID/authenticate" -H 'Content-Type: application/json' --data-binary "@samples/auth-success.json"
+
+# 4) Authorize (HTTP 200, AUTHENTICATED -> APPROVED; writes 3 balanced ledger lines)
+curl.exe -i -X POST "$BASE_URL/api/v1/payments/$PAYMENT_ID/authorize" -H 'Content-Type: application/json' --data-binary "@samples/approve-payment.json"
+
+# 5) Inspect payment and ledger
+curl.exe -i "$BASE_URL/api/v1/payments/$PAYMENT_ID"
+curl.exe -i "$BASE_URL/api/v1/payments/$PAYMENT_ID/ledger"
+
+# 6) Create a settlement batch for the seller
+curl.exe -i -X POST "$BASE_URL/api/v1/settlements/batches" -H 'Content-Type: application/json' --data-binary '{"seller_id":"SELLER-001"}'
+# Copy the returned id into BATCH_ID.
+$BATCH_ID="REPLACE_WITH_BATCH_ID"
+
+# 7) Execute settlement and inspect results
+curl.exe -i -X POST "$BASE_URL/api/v1/settlements/batches/$BATCH_ID/execute"
+curl.exe -i "$BASE_URL/api/v1/settlements/batches/$BATCH_ID"
+curl.exe -i "$BASE_URL/api/v1/ledger?payment_id=$PAYMENT_ID"
+
+# [Ubuntu / macOS / EC2 shell]
+BASE_URL=http://127.0.0.1:8000
+curl -i "$BASE_URL/health"
+curl -i -X POST "$BASE_URL/api/v1/payments" -H 'Content-Type: application/json' --data-binary @samples/create-payment.json
+# Copy the returned id into PAYMENT_ID.
+PAYMENT_ID=REPLACE_WITH_RETURNED_ID
+curl -i -X POST "$BASE_URL/api/v1/payments/$PAYMENT_ID/authenticate" -H 'Content-Type: application/json' --data-binary @samples/auth-success.json
+curl -i -X POST "$BASE_URL/api/v1/payments/$PAYMENT_ID/authorize" -H 'Content-Type: application/json' --data-binary @samples/approve-payment.json
+curl -i "$BASE_URL/api/v1/payments/$PAYMENT_ID/ledger"
+curl -i -X POST "$BASE_URL/api/v1/settlements/batches" -H 'Content-Type: application/json' --data-binary '{"seller_id":"SELLER-001"}'
+# Copy the returned id into BATCH_ID.
+BATCH_ID=REPLACE_WITH_BATCH_ID
+curl -i -X POST "$BASE_URL/api/v1/settlements/batches/$BATCH_ID/execute"
+curl -i "$BASE_URL/api/v1/settlements/batches/$BATCH_ID"
+curl -i "$BASE_URL/api/v1/ledger?payment_id=$PAYMENT_ID"

@@ -1,0 +1,8 @@
+{
+  "idempotency_key": "DEMO-PAY-1001",
+  "order_id": "ORDER-1001",
+  "buyer_id": "BUYER-001",
+  "seller_id": "SELLER-001",
+  "amount": 100000,
+  "currency": "KRW"
+}

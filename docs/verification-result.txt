@@ -1,0 +1,15 @@
+PayLedger PostgreSQL Edition - verification notes
+
+Completed checks in the package-building environment:
+- Python syntax compilation: PASS
+- Alembic initial migration and metadata consistency: PASS in a temporary SQLite smoke-test copy
+- HTTP contract test: 36 checks PASS in that temporary SQLite smoke-test copy
+- Process-restart persistence check: payment + settlement batch + 5 ledger lines survived in that temporary SQLite smoke-test copy
+
+Important limitation:
+The environment used to assemble this ZIP did not have a PostgreSQL 16 server available. Therefore, a direct PostgreSQL 16 connection, PostgreSQL-specific migration execution, and local Windows service configuration have not been verified here. Run scripts/verify_database.py and `python -m alembic upgrade head` against your local PostgreSQL 16 instance, then run the HTTP and persistence scripts to complete acceptance testing.
+
+Expected successful contract output:
+PASS: 36 HTTP checks; payment CRUD/read/filter/idempotency/authentication/approval/decline/double-entry-ledger/settlement/idempotent-execution/422/400/404.
+
+Use a dedicated training database. The contract and persistence scripts create synthetic financial records and intentionally do not delete ledger history. Do not point them at production data.
