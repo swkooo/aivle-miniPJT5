@@ -16,6 +16,19 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('buyer', 'seller', 'admin')", name="ck_user_role"),
+        CheckConstraint("cash_balance >= 0", name="ck_user_cash_nonnegative"),
+    )
+
+    user_id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    cash_balance: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
+
+
 class SettlementBatch(Base):
     __tablename__ = "settlement_batches"
     __table_args__ = (

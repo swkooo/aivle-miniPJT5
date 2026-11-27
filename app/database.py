@@ -8,11 +8,18 @@ from pathlib import Path
 from typing import Generator
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.domain import PLATFORM_FEE_BPS, balanced, calculate_platform_fee, utc_now
+from app.domain import (
+    BUYER_OPENING_CASH,
+    OPENING_BUYER_ID,
+    PLATFORM_FEE_BPS,
+    balanced,
+    calculate_platform_fee,
+    utc_now,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
@@ -54,6 +61,28 @@ class InvalidTransition(Exception):
 
 class NoEligiblePayments(Exception):
     pass
+
+
+class InsufficientFunds(Exception):
+    pass
+
+
+def reset_training_data(session: Session) -> dict:
+    """Delete payments, ledger rows, and settlements, then restore opening cash."""
+    from app.models import LedgerEntry, Payment, SettlementBatch, User
+
+    counts = {
+        "ledger_entries_deleted": session.scalar(select(func.count()).select_from(LedgerEntry)) or 0,
+        "payments_deleted": session.scalar(select(func.count()).select_from(Payment)) or 0,
+        "batches_deleted": session.scalar(select(func.count()).select_from(SettlementBatch)) or 0,
+    }
+    session.execute(delete(LedgerEntry))
+    session.execute(delete(Payment))
+    session.execute(delete(SettlementBatch))
+    for user in session.scalars(select(User)).all():
+        user.cash_balance = BUYER_OPENING_CASH if user.user_id == OPENING_BUYER_ID else 0
+    session.commit()
+    return counts
 
 
 def check_connection() -> None:
@@ -215,6 +244,7 @@ class SqlStore:
             self.session.refresh(row)
             return row
 
+        self._apply_cash(row.buyer_id, "buyer", -row.amount)
         fee = calculate_platform_fee(row.amount, row.platform_fee_bps)
         payout = row.amount - fee
         lines = [
@@ -299,6 +329,8 @@ class SqlStore:
         if not payments or any(payment.status != "APPROVED" for payment in payments):
             raise InvalidTransition("all batch payments must remain APPROVED before execution")
 
+        payout_total = sum(payment.seller_payout_amount or 0 for payment in payments)
+        self._apply_cash(batch.seller_id, "seller", payout_total)
         now = utc_now()
         for payment in payments:
             payout = payment.seller_payout_amount or 0
@@ -328,3 +360,16 @@ class SqlStore:
             stmt = stmt.where(SettlementBatch.seller_id == seller_id)
         batches = list(self.session.scalars(stmt).all())
         return [self._get_batch_payload(batch) for batch in batches]
+
+    def _apply_cash(self, user_id: str, role: str, delta: int) -> None:
+        from app.models import User
+        if delta == 0:
+            return
+        user = self.session.scalar(
+            select(User).where(User.user_id == user_id, User.role == role).with_for_update()
+        )
+        if user is None:
+            return
+        if delta < 0 and user.cash_balance < -delta:
+            raise InsufficientFunds("buyer cash balance is insufficient")
+        user.cash_balance += delta

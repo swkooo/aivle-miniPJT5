@@ -22,6 +22,9 @@ const state = {
   selectedId: null,
   ledger: [],
   batches: [],
+  account: null,
+  report: null,
+  reconciliation: null,
   busy: false,
 };
 
@@ -105,18 +108,28 @@ async function loadRoleData() {
   const session = state.session;
   if (session.role === "buyer") {
     state.payments = await api(`/api/v1/payments?buyer_id=${encodeURIComponent(session.buyerId)}`);
+    state.account = await api(`/api/v1/users/${encodeURIComponent(session.buyerId)}`);
     state.ledger = [];
     state.batches = [];
+    state.report = null;
+    state.reconciliation = null;
   } else if (session.role === "seller") {
-    state.payments = await api(`/api/v1/payments?seller_id=${encodeURIComponent(session.sellerId)}`);
-    state.batches = await api(`/api/v1/settlements/batches?seller_id=${encodeURIComponent(session.sellerId)}`);
+    const sellerId = encodeURIComponent(session.sellerId);
+    state.payments = await api(`/api/v1/payments?seller_id=${sellerId}`);
+    state.batches = await api(`/api/v1/settlements/batches?seller_id=${sellerId}`);
+    state.account = await api(`/api/v1/users/${sellerId}`);
+    state.report = await api(`/api/v1/reports/payments?seller_id=${sellerId}`);
     state.ledger = [];
+    state.reconciliation = null;
     state.selectedId = null;
   } else {
     const status = $("#admin-status").value;
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
     state.payments = await api(`/api/v1/payments${query}`);
     state.batches = await api("/api/v1/settlements/batches");
+    state.report = await api("/api/v1/reports/payments");
+    state.reconciliation = await api("/api/v1/reports/reconciliation");
+    state.account = null;
     if (state.selectedId && !selectedPayment()) state.selectedId = null;
     state.ledger = state.selectedId ? await api(`/api/v1/payments/${state.selectedId}/ledger`) : [];
   }
@@ -156,6 +169,20 @@ function paymentRows(target, columns) {
       <td>${statusTag(payment.status)}</td>
     </tr>`;
   }).join("");
+}
+
+function reportMarkup(report) {
+  if (!report) return "";
+  const items = [
+    ["총 결제액", report.gross_amount],
+    ["승인액", report.approved_amount],
+    ["거절액", report.declined_amount],
+    ["인증 실패액", report.auth_failed_amount],
+    ["플랫폼 수수료", report.platform_fee_amount],
+    ["정산 예정", report.payout_pending_amount],
+    ["정산 완료", report.payout_completed_amount],
+  ];
+  return items.map(([label, amount]) => `<div><dt>${label}</dt><dd>${won(amount)}</dd></div>`).join("");
 }
 
 function renderBuyerActions() {
@@ -238,6 +265,10 @@ function batchCard(batch, canExecute) {
 }
 
 function renderSeller() {
+  $("#seller-cash").textContent = state.account
+    ? `보유 현금 ${won(state.account.cash_balance)}`
+    : "보유 현금 확인 중";
+  $("#seller-report").innerHTML = reportMarkup(state.report);
   paymentRows("#seller-rows", 6);
   const ready = state.payments.filter((payment) => payment.status === "APPROVED" && !payment.settlement_batch_id);
   const payout = ready.reduce((sum, payment) => sum + (payment.seller_payout_amount || 0), 0);
@@ -254,20 +285,39 @@ function renderSeller() {
 function render() {
   if (!state.session) return;
   if (state.session.role === "buyer") {
+    $("#buyer-cash").textContent = state.account
+      ? `보유 현금 ${won(state.account.cash_balance)}`
+      : "보유 현금 확인 중";
     paymentRows("#buyer-rows", 4);
     renderBuyerActions();
   } else if (state.session.role === "seller") {
     renderSeller();
   } else {
+    $("#admin-report").innerHTML = reportMarkup(state.report);
+    const summary = $("#recon-summary");
+    const list = $("#recon-list");
+    const report = state.reconciliation;
+    if (!report) {
+      summary.textContent = "대사를 불러오는 중입니다.";
+      list.innerHTML = "";
+    } else if (report.mismatch_count === 0) {
+      summary.textContent = `결제 ${report.checked_payments}건을 확인했고 불일치가 없습니다.`;
+      list.innerHTML = "";
+    } else {
+      summary.textContent = `결제 ${report.checked_payments}건 중 불일치 ${report.mismatch_count}건입니다.`;
+      list.innerHTML = report.mismatches.map((item) => (
+        `<li>결제 #${item.payment_id} ${escapeHtml(item.reason)}</li>`
+      )).join("");
+    }
     paymentRows("#admin-rows", 5);
     renderAdminActions();
     renderLedger();
-    const list = $("#admin-batches");
-    list.innerHTML = state.batches.length
+    const batches = $("#admin-batches");
+    batches.innerHTML = state.batches.length
       ? state.batches.map((batch) => batchCard(batch, true)).join("")
       : `<p class="hint">정산 요청이 없습니다.</p>`;
   }
-  document.querySelectorAll("#app-view button.primary, #buyer-reload, #seller-reload, #admin-reload").forEach((button) => {
+  document.querySelectorAll("#app-view button.primary, #buyer-reload, #seller-reload, #admin-reload, #reset-data").forEach((button) => {
     if (!button.dataset.action && button.id !== "request-settlement") button.disabled = state.busy;
   });
 }
@@ -417,6 +467,19 @@ $("#admin-actions").addEventListener("click", (event) => {
     });
     await loadRoleData();
     notify("ok", approve ? `결제 #${id}를 승인했습니다.` : `결제 #${id}를 거절했습니다.`);
+  });
+});
+
+$("#reset-data").addEventListener("click", () => {
+  if (!window.confirm("결제, 원장, 정산 기록을 모두 지울까요? 사용자 계정은 유지됩니다.")) return;
+  run(async () => {
+    const result = await api("/api/v1/admin/reset", {
+      method: "POST",
+      body: JSON.stringify({ confirm: "RESET" }),
+    });
+    state.selectedId = null;
+    await loadRoleData();
+    notify("ok", `결제 ${result.payments_deleted}건을 지우고 현금을 초기화했습니다.`);
   });
 });
 

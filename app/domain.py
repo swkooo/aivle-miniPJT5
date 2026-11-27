@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 
 PLATFORM_FEE_BPS = 300  # 3.00%; training assumption, not a real merchant contract.
 BPS_DENOMINATOR = 10_000
+BUYER_OPENING_CASH = 10_000_000
+OPENING_BUYER_ID = "BUYER-001"
 
 
 def utc_now() -> datetime:

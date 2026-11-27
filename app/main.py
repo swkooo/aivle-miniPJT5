@@ -10,6 +10,9 @@ from app.database import STORAGE_NAME, check_connection
 from app.routers.payments import router as payments_router
 from app.routers.settlements import router as settlements_router
 from app.routers.ledger import router as ledger_router
+from app.routers.users import router as users_router
+from app.routers.reports import router as reports_router
+from app.routers.admin import router as admin_router
 
 
 @asynccontextmanager
@@ -42,6 +45,9 @@ async def invalid_request(request, exc):
 app.include_router(payments_router)
 app.include_router(settlements_router)
 app.include_router(ledger_router)
+app.include_router(users_router)
+app.include_router(reports_router)
+app.include_router(admin_router)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 

@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PayLedger</title>
-  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <link rel="stylesheet" href="/static/styles.css?v=5">
 </head>
 <body>
   <section id="login-view" class="login-wrap">
@@ -57,6 +57,7 @@
           <header class="card-head">
             <h1>결제하기</h1>
             <p id="buyer-caption">BUYER-001 계정으로 요청합니다.</p>
+            <p id="buyer-cash">보유 현금 확인 중</p>
           </header>
           <form id="create-form" class="form">
             <label>주문 ID
@@ -99,6 +100,13 @@
 
       <section id="seller-view" class="stack" hidden>
         <section class="card">
+          <header class="card-head">
+            <h1>정산 요약</h1>
+            <p id="seller-cash">보유 현금 확인 중</p>
+          </header>
+          <dl id="seller-report" class="stats"></dl>
+        </section>
+        <section class="card">
           <header class="card-head row">
             <div>
               <h1>판매 내역</h1>
@@ -136,6 +144,20 @@
       </section>
 
       <section id="admin-view" class="stack" hidden>
+        <section class="card">
+          <header class="card-head">
+            <h1>결제 통계</h1>
+            <p>전체 판매자의 결제와 정산 금액입니다.</p>
+          </header>
+          <dl id="admin-report" class="stats"></dl>
+        </section>
+        <section class="card">
+          <header class="card-head">
+            <h1>거래 대사</h1>
+            <p id="recon-summary">원장과 정산 금액을 비교합니다.</p>
+          </header>
+          <ul id="recon-list" class="recon"></ul>
+        </section>
         <section class="card">
           <header class="card-head row">
             <div>
@@ -202,10 +224,19 @@
             <div id="admin-batches" class="batches"></div>
           </section>
         </div>
+        <section class="card">
+          <header class="card-head row">
+            <div>
+              <h1>테스트 초기화</h1>
+              <p>결제, 원장, 정산을 지우고 보유 현금을 처음 금액으로 되돌립니다. 사용자 계정은 남습니다.</p>
+            </div>
+            <button type="button" id="reset-data" class="danger">데이터 초기화</button>
+          </header>
+        </section>
       </section>
     </main>
   </div>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

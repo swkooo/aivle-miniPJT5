@@ -1,6 +1,6 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from app.database import (DuplicateIdempotencyKey, InvalidTransition, get_store_dependency)
+from app.database import (DuplicateIdempotencyKey, InsufficientFunds, InvalidTransition, get_store_dependency)
 from app.schemas import (AuthenticationRequest, AuthorizationRequest, PaymentCreate,
                          PaymentOut, PaymentStatus, LedgerEntryOut)
 
@@ -55,6 +55,8 @@ def authorize_payment(payment_id: PaymentId, payload: AuthorizationRequest,
     try:
         return found(store.authorize(payment_id, payload.decision, payload.note))
     except InvalidTransition as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except InsufficientFunds as exc:
         raise HTTPException(400, str(exc)) from exc
 
 

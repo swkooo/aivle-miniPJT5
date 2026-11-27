@@ -68,6 +68,36 @@ class SettlementBatchOut(BaseModel):
     executed_at: datetime | None
 
 
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    user_id: str
+    role: Literal["buyer", "seller", "admin"]
+    cash_balance: int
+
+
+class PaymentReport(BaseModel):
+    seller_id: str | None
+    count_by_status: dict[str, int]
+    gross_amount: int
+    approved_amount: int
+    declined_amount: int
+    auth_failed_amount: int
+    platform_fee_amount: int
+    payout_pending_amount: int
+    payout_completed_amount: int
+
+
+class ReconciliationMismatch(BaseModel):
+    payment_id: int
+    reason: str
+
+
+class ReconciliationReport(BaseModel):
+    checked_payments: int
+    mismatch_count: int
+    mismatches: list[ReconciliationMismatch]
+
+
 class LedgerEntryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
