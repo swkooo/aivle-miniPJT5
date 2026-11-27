@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.database import STORAGE_NAME, check_connection
 from app.routers.payments import router as payments_router
@@ -40,6 +42,16 @@ async def invalid_request(request, exc):
 app.include_router(payments_router)
 app.include_router(settlements_router)
 app.include_router(ledger_router)
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
+@app.get("/", include_in_schema=False)
+def frontend_index():
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
 
 @app.get("/health", tags=["Health"], summary="서버 및 DB 연결 상태 확인")

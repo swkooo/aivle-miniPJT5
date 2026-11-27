@@ -163,11 +163,13 @@ class SqlStore:
         self.session.refresh(row)
         return row
 
-    def list_payments(self, status=None, seller_id=None, order_id=None):
+    def list_payments(self, status=None, buyer_id=None, seller_id=None, order_id=None):
         from app.models import Payment
         stmt = select(Payment).order_by(Payment.created_at.desc(), Payment.id.desc())
         if status is not None:
             stmt = stmt.where(Payment.status == status)
+        if buyer_id is not None:
+            stmt = stmt.where(Payment.buyer_id == buyer_id)
         if seller_id is not None:
             stmt = stmt.where(Payment.seller_id == seller_id)
         if order_id is not None:

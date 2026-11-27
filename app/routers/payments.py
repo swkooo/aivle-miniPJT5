@@ -24,10 +24,11 @@ def create_payment(payload: PaymentCreate, store=Depends(get_store_dependency)):
 
 @router.get("", response_model=list[PaymentOut], summary="결제 목록 및 필터 조회")
 def list_payments(status: PaymentStatus | None = None,
+                  buyer_id: str | None = Query(None, min_length=1, max_length=50),
                   seller_id: str | None = Query(None, min_length=1, max_length=50),
                   order_id: str | None = Query(None, min_length=1, max_length=50),
                   store=Depends(get_store_dependency)):
-    return store.list_payments(status=status, seller_id=seller_id, order_id=order_id)
+    return store.list_payments(status=status, buyer_id=buyer_id, seller_id=seller_id, order_id=order_id)
 
 
 @router.get("/{payment_id}", response_model=PaymentOut, summary="결제 상세 조회")
